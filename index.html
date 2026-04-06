@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Interview Agent</title>
+<style>
+/* ── Reset & Base ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-alt: #edf0f4;
+  --surface-raised: #ffffff;
+  --text: #16192c;
+  --text-secondary: #6b7280;
+  --text-tertiary: #9ca3af;
+  --primary: #635bff;
+  --primary-hover: #5549e0;
+  --primary-light: rgba(99,91,255,0.08);
+  --primary-glow: rgba(99,91,255,0.15);
+  --border: #e5e7eb;
+  --border-light: #f0f1f3;
+  --error: #ef4444;
+  --error-bg: #fef2f2;
+  --success: #10b981;
+  --success-bg: rgba(16,185,129,0.08);
+  --ai-bubble: #f0f0ff;
+  --ai-bubble-border: #e0e0f6;
+  --user-bubble: var(--primary);
+  --user-bubble-text: #ffffff;
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.07);
+  --shadow-lg: 0 8px 30px rgba(0,0,0,0.08);
+  --radius: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --transition: 0.2s ease;
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+[data-theme="dark"] {
+  --bg: #0c0d14;
+  --surface: #161825;
+  --surface-alt: #1e2035;
+  --surface-raised: #1e2035;
+  --text: #eeeef4;
+  --text-secondary: #8b8fa7;
+  --text-tertiary: #5c6078;
+  --primary: #7c75ff;
+  --primary-hover: #6e66f0;
+  --primary-light: rgba(124,117,255,0.1);
+  --primary-glow: rgba(124,117,255,0.2);
+  --border: #282a3a;
+  --border-light: #1e2035;
+  --error: #f87171;
+  --error-bg: #1f1215;
+  --success: #34d399;
+  --success-bg: rgba(52,211,153,0.1);
+  --ai-bubble: #1e2040;
+  --ai-bubble-border: #2a2d50;
+  --user-bubble: var(--primary);
+  --user-bubble-text: #ffffff;
+  --shadow-xs: 0 1px 2px rgba(0,0,0,0.2);
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.3);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.3);
+  --shadow-lg: 0 8px 30px rgba(0,0,0,0.4);
+}
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  min-height: 100vh;
+  transition: background 0.3s, color 0.3s;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Layout ── */
+.app-container {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: 20px 16px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Header ── */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  flex-shrink: 0;
+  padding: 0 4px;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.logo-icon {
+  width: 36px; height: 36px;
+  background: var(--primary);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 700;
+  box-shadow: 0 2px 8px var(--primary-glow);
+}
+.logo h1 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+.logo h1 span {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+.theme-toggle {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  width: 40px; height: 40px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  transition: all var(--transition);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-xs);
+}
+.theme-toggle:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ── Views with transitions ── */
+.view {
+  display: none;
+  flex-direction: column;
+  flex: 1;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.view.active {
+  display: flex;
+  opacity: 1;
+  transform: translateY(0);
+}
+/* Trigger the animation after display:flex is set */
+.view.entering {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+/* ── Cards ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 32px;
+  box-shadow: var(--shadow-sm);
+}
+
+/* ── Setup View ── */
+.setup-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--primary-light);
+  color: var(--primary);
+  padding: 5px 14px;
+  border-radius: 99px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.setup-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin-bottom: 8px;
+}
+.setup-intro {
+  color: var(--text-secondary);
+  margin-bottom: 28px;
+  font-size: 0.92rem;
+  line-height: 1.7;
+}
+
+.form-section {
+  margin-bottom: 28px;
+}
+.form-section-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-tertiary);
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+.form-group { margin-bottom: 18px; }
+.form-group label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.85rem;
+  margin-bottom: 6px;
+  color: var(--text);
+}
+.form-group .hint {
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
+  margin-bottom: 8px;
+  line-height: 1.5;
+}
+.form-group input,
+.form-group textarea {
+  width: 100%;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  transition: all var(--transition);
+}
+.form-group input:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+.form-group input::placeholder,
+.form-group textarea::placeholder {
+  color: var(--text-tertiary);
+}
+.form-group textarea {
+  resize: vertical;
+  min-height: 90px;
+  line-height: 1.6;
+}
+.form-group .error-msg {
+  color: var(--error);
+  font-size: 0.78rem;
+  margin-top: 6px;
+  display: none;
+  font-weight: 500;
+}
+.form-group.has-error input,
+.form-group.has-error textarea {
+  border-color: var(--error);
+  box-shadow: 0 0 0 3px rgba(239,68,68,0.08);
+}
+.form-group.has-error .error-msg { display: block; }
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media (max-width: 520px) { .form-row { grid-template-columns: 1fr; } }
+
+/* ── Buttons ── */
+.btn {
+  padding: 11px 24px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition);
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 2px 8px var(--primary-glow);
+}
+.btn-primary:hover {
+  background: var(--primary-hover);
+  box-shadow: 0 4px 14px var(--primary-glow);
+}
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover {
+  background: var(--surface-alt);
+  border-color: var(--text-tertiary);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 8px 16px;
+}
+.btn-ghost:hover { color: var(--text); background: var(--surface-alt); }
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+/* ── Chat View ── */
+.chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
+  gap: 12px;
+}
+.chat-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.chat-avatar {
+  width: 38px; height: 38px;
+  border-radius: 10px;
+  background: var(--primary-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+.chat-header .info h2 {
+  font-size: 0.95rem;
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-header .info p {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+/* Progress steps */
+.progress-bar-container {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.progress-step {
+  width: 28px; height: 5px;
+  border-radius: 99px;
+  background: var(--border);
+  transition: background 0.4s ease, box-shadow 0.4s ease;
+}
+.progress-step.completed {
+  background: var(--primary);
+}
+.progress-step.active {
+  background: var(--primary);
+  box-shadow: 0 0 8px var(--primary-glow);
+}
+.progress-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  margin-left: 8px;
+  white-space: nowrap;
+}
+
+/* Chat messages area */
+.chat-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-xs);
+  overflow: hidden;
+}
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scroll-behavior: smooth;
+}
+.chat-messages::-webkit-scrollbar { width: 5px; }
+.chat-messages::-webkit-scrollbar-track { background: transparent; }
+.chat-messages::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 99px;
+}
+
+.message {
+  display: flex;
+  gap: 10px;
+  max-width: 88%;
+  animation: msgIn 0.3s ease;
+}
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.message.ai { align-self: flex-start; }
+.message.user { align-self: flex-end; flex-direction: row-reverse; }
+
+.msg-avatar {
+  width: 30px; height: 30px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.message.ai .msg-avatar {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+.message.user .msg-avatar {
+  background: var(--surface-alt);
+  color: var(--text-secondary);
+}
+
+.msg-content { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.msg-name {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  padding: 0 2px;
+}
+.message.user .msg-name { text-align: right; }
+
+.bubble {
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-size: 0.9rem;
+  line-height: 1.65;
+  word-wrap: break-word;
+}
+.message.ai .bubble {
+  background: var(--ai-bubble);
+  border: 1px solid var(--ai-bubble-border);
+  color: var(--text);
+  border-top-left-radius: 4px;
+}
+.message.user .bubble {
+  background: var(--user-bubble);
+  color: var(--user-bubble-text);
+  border-top-right-radius: 4px;
+}
+
+/* Typing indicator */
+.typing-row {
+  display: none;
+  align-self: flex-start;
+  align-items: center;
+  gap: 10px;
+  animation: msgIn 0.3s ease;
+}
+.typing-row.visible { display: flex; }
+.typing-bubble {
+  padding: 14px 20px;
+  background: var(--ai-bubble);
+  border: 1px solid var(--ai-bubble-border);
+  border-radius: 14px;
+  border-top-left-radius: 4px;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.typing-bubble span {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+  animation: bounce 1.4s infinite;
+}
+.typing-bubble span:nth-child(2) { animation-delay: 0.15s; }
+.typing-bubble span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.35; }
+  30% { transform: translateY(-7px); opacity: 1; }
+}
+
+/* ── Answer area ── */
+.answer-area {
+  padding: 16px 20px;
+  border-top: 1px solid var(--border-light);
+  flex-shrink: 0;
+  background: var(--surface);
+}
+
+/* Option chips / cards */
+.answer-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.answer-options:empty { display: none; }
+
+.option-chip {
+  padding: 9px 18px;
+  border: 1.5px solid var(--border);
+  border-radius: 99px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--text);
+  transition: all 0.15s ease;
+  font-family: inherit;
+  line-height: 1.4;
+  user-select: none;
+}
+.option-chip:hover {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  color: var(--primary);
+}
+.option-chip.selected {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #fff;
+  box-shadow: 0 2px 8px var(--primary-glow);
+}
+
+/* Multi-select hint */
+.answer-hint {
+  font-size: 0.74rem;
+  color: var(--text-tertiary);
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+.answer-hint:empty { display: none; }
+
+/* Free text row */
+.text-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.text-input-row input {
+  flex: 1;
+  padding: 11px 16px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  font-size: 0.88rem;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  transition: all var(--transition);
+}
+.text-input-row input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-light);
+}
+.text-input-row input:disabled { opacity: 0.4; }
+.text-input-row input::placeholder { color: var(--text-tertiary); }
+
+.btn-send {
+  width: 42px; height: 42px;
+  border-radius: 50%;
+  padding: 0;
+  font-size: 1rem;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px var(--primary-glow);
+}
+
+/* Submit button for multi-select */
+.btn-submit-options {
+  margin-top: 8px;
+  padding: 9px 20px;
+  font-size: 0.84rem;
+}
+.btn-submit-options:empty { display: none; }
+
+/* ── Summary View ── */
+.summary-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.summary-icon {
+  width: 44px; height: 44px;
+  border-radius: 12px;
+  background: var(--success-bg);
+  color: var(--success);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+.summary-header-text h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.summary-header-text p {
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.summary-content {
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+.summary-content h3 { margin: 24px 0 10px; font-size: 1rem; color: var(--primary); font-weight: 700; }
+.summary-content h4 { margin: 18px 0 8px; font-size: 0.92rem; color: var(--primary); font-weight: 600; }
+.summary-content strong { color: var(--primary); }
+.summary-content li { margin-left: 20px; margin-bottom: 6px; }
+.summary-content blockquote {
+  border-left: 3px solid var(--primary);
+  padding: 8px 16px;
+  margin: 10px 0;
+  background: var(--primary-light);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-style: italic;
+}
+
+.summary-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 24px 0;
+}
+
+.summary-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ── Error banner ── */
+.error-banner {
+  background: var(--error-bg);
+  border: 1px solid rgba(239,68,68,0.2);
+  color: var(--error);
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+  margin-bottom: 12px;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  animation: msgIn 0.25s ease;
+}
+.error-banner.visible { display: flex; }
+.error-banner .error-text { flex: 1; font-weight: 500; }
+.error-banner button {
+  background: none;
+  border: none;
+  color: var(--error);
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  text-decoration: underline;
+  font-family: inherit;
+}
+
+/* ── Generating view ── */
+.generating-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 60px 20px;
+  text-align: center;
+}
+.gen-spinner {
+  width: 48px; height: 48px;
+  border: 3px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  margin-bottom: 24px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.gen-text {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.gen-subtext {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+/* ── Utility ── */
+.hidden { display: none !important; }
+
+/* ── Responsive ── */
+@media (max-width: 600px) {
+  .app-container { padding: 14px 10px; }
+  .card { padding: 22px 18px; }
+  .message { max-width: 94%; }
+  .chat-messages { padding: 14px; }
+  .answer-area { padding: 12px 14px; }
+  .progress-step { width: 20px; }
+  .setup-title { font-size: 1.25rem; }
+}
+</style>
+</head>
+<body>
+<div class="app-container">
+
+  <!-- Header -->
+  <header class="app-header">
+    <div class="logo">
+      <div class="logo-icon">Ai</div>
+      <h1>Interview Agent <span>by AI</span></h1>
+    </div>
+    <button class="theme-toggle" id="themeToggle" title="Toggle theme">&#9790;</button>
+  </header>
+
+  <!-- Error banner -->
+  <div class="error-banner" id="errorBanner">
+    <span class="error-text" id="errorText"></span>
+    <button id="errorAction">Dismiss</button>
+  </div>
+
+  <!-- ═══ SETUP VIEW ═══ -->
+  <div class="view active" id="setupView">
+    <div class="card">
+      <div class="setup-badge">&#9881; Configuration</div>
+      <h2 class="setup-title">Set up your interview</h2>
+      <p class="setup-intro">
+        Configure the AI interviewer below. It will ask adaptive, one-at-a-time questions tailored to your goal, then generate a structured summary of insights.
+      </p>
+
+      <form id="setupForm" novalidate>
+        <div class="form-section">
+          <div class="form-section-label">Interview Details</div>
+          <div class="form-row">
+            <div class="form-group" id="fg-business">
+              <label for="businessName">Business Name</label>
+              <input type="text" id="businessName" placeholder="e.g. Acme Inc." />
+              <span class="error-msg">Please enter a business name.</span>
+            </div>
+            <div class="form-group" id="fg-questions">
+              <label for="numQuestions">Number of Questions</label>
+              <input type="number" id="numQuestions" min="3" max="10" value="5" />
+              <span class="error-msg">Choose between 3 and 10.</span>
+            </div>
+          </div>
+          <div class="form-group" id="fg-goal">
+            <label for="interviewGoal">Interview Goal</label>
+            <div class="hint">What specific insights are you hoping to gather?</div>
+            <input type="text" id="interviewGoal" placeholder="e.g. Understand user pain points with onboarding" />
+            <span class="error-msg">Please describe your interview goal.</span>
+          </div>
+          <div class="form-group" id="fg-audience">
+            <label for="targetAudience">Target Audience</label>
+            <div class="hint">Describe who will be answering the questions.</div>
+            <input type="text" id="targetAudience" placeholder="e.g. New users who signed up in the last 30 days" />
+            <span class="error-msg">Please describe the target audience.</span>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <div class="form-section-label">API &amp; Prompt</div>
+          <div class="form-group" id="fg-apikey">
+            <label for="apiKey">Gemini API Key</label>
+            <div class="hint">Your key is only used locally and never stored on any server.</div>
+            <input type="password" id="apiKey" placeholder="Enter your Gemini API key" />
+            <span class="error-msg">API key is required.</span>
+          </div>
+          <div class="form-group" id="fg-prompt">
+            <label for="systemPrompt">System Prompt</label>
+            <div class="hint">Customize how the AI interviewer behaves. This is sent as context for every request.</div>
+            <textarea id="systemPrompt" rows="6"></textarea>
+            <span class="error-msg">System prompt cannot be empty.</span>
+          </div>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary" id="startBtn">Start Interview &#8594;</button>
+          <button type="button" class="btn btn-ghost" id="resetBtn">Reset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ═══ CHAT VIEW ═══ -->
+  <div class="view" id="chatView">
+    <div class="chat-header">
+      <div class="chat-header-left">
+        <div class="chat-avatar">&#9993;</div>
+        <div class="info">
+          <h2 id="chatTitle">Interview</h2>
+          <p id="chatSubtitle">Adaptive AI interview in progress</p>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <div class="progress-bar-container" id="progressBar"></div>
+        <span class="progress-label" id="progressLabel">1 / 5</span>
+      </div>
+    </div>
+
+    <div class="chat-body">
+      <div class="chat-messages" id="chatMessages"></div>
+
+      <div class="typing-row" id="typingIndicator">
+        <div class="msg-avatar" style="background:var(--primary-light);color:var(--primary);width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:0.75rem;flex-shrink:0">Ai</div>
+        <div class="typing-bubble"><span></span><span></span><span></span></div>
+      </div>
+
+      <div class="answer-area" id="answerArea">
+        <div class="answer-hint" id="answerHint"></div>
+        <div class="answer-options" id="answerOptions"></div>
+        <div id="multiSubmitWrap"></div>
+        <div class="text-input-row" id="textInputRow">
+          <input type="text" id="chatInput" placeholder="Type your answer..." autocomplete="off" />
+          <button class="btn btn-primary btn-send" id="sendBtn" title="Send">&#10148;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ GENERATING VIEW ═══ -->
+  <div class="view" id="generatingView">
+    <div class="generating-center">
+      <div class="gen-spinner"></div>
+      <div class="gen-text">Analyzing your responses</div>
+      <div class="gen-subtext">Generating a structured summary of insights...</div>
+    </div>
+  </div>
+
+  <!-- ═══ SUMMARY VIEW ═══ -->
+  <div class="view" id="summaryView">
+    <div class="card">
+      <div class="summary-header">
+        <div class="summary-icon">&#10003;</div>
+        <div class="summary-header-text">
+          <h2>Interview Complete</h2>
+          <p id="summarySubtitle">Here's a summary of the key findings</p>
+        </div>
+      </div>
+      <div class="summary-content" id="summaryContent"></div>
+      <div class="summary-divider"></div>
+      <div class="summary-actions">
+        <button class="btn btn-primary" id="copyBtn">&#128203; Copy Summary</button>
+        <button class="btn btn-secondary" id="restartBtn">&#8635; New Interview</button>
+        <button class="btn btn-ghost" id="backSetupBtn">&#8592; Back to Setup</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ════════════════════════════════════════════
+   State
+   ════════════════════════════════════════════ */
+const state = {
+  config: {},
+  conversationHistory: [],
+  questionCount: 0,
+  totalQuestions: 5,
+  summaryText: '',
+  selectedOptions: [],
+  currentAnswerType: 'single' // single | multi | freetext
+};
+
+const DEFAULT_SYSTEM_PROMPT = `You are a skilled user research interviewer. Your role is to conduct a thoughtful, adaptive interview to gather insights aligned with the stated goal.
+
+Guidelines:
+- Ask one clear, concise question at a time.
+- Adapt each follow-up question based on the user's previous answers and the overall conversation flow.
+- Ask probing or clarifying questions when answers are vague, surprising, or reveal deeper insights.
+- Stay focused on the interview goal and target audience context.
+- Be warm, professional, and conversational — not robotic.
+- Avoid repeating questions or themes already covered.
+- Do NOT list multiple questions at once.
+- When the interview is complete, do not ask more questions.`;
+
+/* ════════════════════════════════════════════
+   DOM refs
+   ════════════════════════════════════════════ */
+const $ = (s) => document.querySelector(s);
+const setupView = $('#setupView');
+const chatView = $('#chatView');
+const generatingView = $('#generatingView');
+const summaryView = $('#summaryView');
+const errorBanner = $('#errorBanner');
+const errorText = $('#errorText');
+const errorAction = $('#errorAction');
+const chatMessages = $('#chatMessages');
+const chatInput = $('#chatInput');
+const typingIndicator = $('#typingIndicator');
+const answerOptions = $('#answerOptions');
+const answerHint = $('#answerHint');
+const answerArea = $('#answerArea');
+const multiSubmitWrap = $('#multiSubmitWrap');
+
+/* ════════════════════════════════════════════
+   Theme
+   ════════════════════════════════════════════ */
+function initTheme() {
+  const saved = localStorage.getItem('ai-interview-theme');
+  if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+  updateThemeIcon();
+}
+function toggleTheme() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', isDark ? '' : 'dark');
+  if (isDark) document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', 'dark');
+  localStorage.setItem('ai-interview-theme', isDark ? 'light' : 'dark');
+  updateThemeIcon();
+}
+function updateThemeIcon() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  $('#themeToggle').innerHTML = isDark ? '&#9728;' : '&#9790;';
+}
+$('#themeToggle').addEventListener('click', toggleTheme);
+initTheme();
+
+/* ════════════════════════════════════════════
+   View management with transitions
+   ════════════════════════════════════════════ */
+function showView(viewEl) {
+  const views = [setupView, chatView, generatingView, summaryView];
+  views.forEach(v => {
+    if (v !== viewEl) v.classList.remove('active');
+  });
+  // Small delay to trigger CSS transition
+  viewEl.classList.add('active', 'entering');
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => viewEl.classList.remove('entering'));
+  });
+  hideError();
+}
+
+/* ════════════════════════════════════════════
+   Error handling
+   ════════════════════════════════════════════ */
+function showError(msg, actionLabel, actionFn) {
+  errorText.textContent = msg;
+  errorAction.textContent = actionLabel || 'Dismiss';
+  errorAction.onclick = actionFn || hideError;
+  errorBanner.classList.add('visible');
+}
+function hideError() { errorBanner.classList.remove('visible'); }
+
+/* ════════════════════════════════════════════
+   Setup form
+   ════════════════════════════════════════════ */
+$('#systemPrompt').value = DEFAULT_SYSTEM_PROMPT;
+
+function validateSetup() {
+  let valid = true;
+  const fields = [
+    { id: 'fg-business', input: '#businessName', check: v => v.trim().length > 0 },
+    { id: 'fg-goal', input: '#interviewGoal', check: v => v.trim().length > 0 },
+    { id: 'fg-audience', input: '#targetAudience', check: v => v.trim().length > 0 },
+    { id: 'fg-apikey', input: '#apiKey', check: v => v.trim().length > 0 },
+    { id: 'fg-prompt', input: '#systemPrompt', check: v => v.trim().length > 0 },
+    { id: 'fg-questions', input: '#numQuestions', check: v => { const n = parseInt(v); return n >= 3 && n <= 10; } }
+  ];
+  fields.forEach(f => {
+    const el = $(`#${f.id}`);
+    if (!f.check($(f.input).value)) { el.classList.add('has-error'); valid = false; }
+    else el.classList.remove('has-error');
+  });
+  return valid;
+}
+
+$('#setupForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!validateSetup()) return;
+
+  state.config = {
+    businessName: $('#businessName').value.trim(),
+    interviewGoal: $('#interviewGoal').value.trim(),
+    targetAudience: $('#targetAudience').value.trim(),
+    apiKey: $('#apiKey').value.trim(),
+    systemPrompt: $('#systemPrompt').value.trim(),
+    numQuestions: parseInt($('#numQuestions').value)
+  };
+  state.totalQuestions = state.config.numQuestions;
+  state.questionCount = 0;
+  state.conversationHistory = [];
+  state.summaryText = '';
+
+  chatMessages.innerHTML = '';
+  $('#chatTitle').textContent = state.config.businessName;
+  $('#chatSubtitle').textContent = state.config.interviewGoal;
+  buildProgressBar();
+  updateProgress();
+  showView(chatView);
+  await askNextQuestion();
+});
+
+$('#resetBtn').addEventListener('click', () => {
+  $('#setupForm').reset();
+  $('#systemPrompt').value = DEFAULT_SYSTEM_PROMPT;
+  document.querySelectorAll('.form-group').forEach(g => g.classList.remove('has-error'));
+  hideError();
+});
+
+/* ════════════════════════════════════════════
+   Progress bar (step dots)
+   ════════════════════════════════════════════ */
+function buildProgressBar() {
+  const bar = $('#progressBar');
+  bar.innerHTML = '';
+  for (let i = 0; i < state.totalQuestions; i++) {
+    const step = document.createElement('div');
+    step.className = 'progress-step';
+    step.dataset.index = i;
+    bar.appendChild(step);
+  }
+}
+
+function updateProgress() {
+  const steps = document.querySelectorAll('.progress-step');
+  steps.forEach((s, i) => {
+    s.classList.remove('completed', 'active');
+    if (i < state.questionCount) s.classList.add('completed');
+    else if (i === state.questionCount) s.classList.add('active');
+  });
+  const label = Math.min(state.questionCount + 1, state.totalQuestions);
+  $('#progressLabel').textContent = `${label} / ${state.totalQuestions}`;
+}
+
+/* ════════════════════════════════════════════
+   Chat UI helpers
+   ════════════════════════════════════════════ */
+function addMessage(role, text) {
+  const div = document.createElement('div');
+  div.className = `message ${role}`;
+
+  const avatar = document.createElement('div');
+  avatar.className = 'msg-avatar';
+  avatar.textContent = role === 'ai' ? 'Ai' : 'You';
+
+  const content = document.createElement('div');
+  content.className = 'msg-content';
+
+  const name = document.createElement('div');
+  name.className = 'msg-name';
+  name.textContent = role === 'ai' ? 'AI Interviewer' : 'You';
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = text;
+
+  content.appendChild(name);
+  content.appendChild(bubble);
+  div.appendChild(avatar);
+  div.appendChild(content);
+  chatMessages.appendChild(div);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function showTyping(show) {
+  typingIndicator.classList.toggle('visible', show);
+  if (show) chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function setInputEnabled(enabled) {
+  chatInput.disabled = !enabled;
+  $('#sendBtn').disabled = !enabled;
+  if (enabled) chatInput.focus();
+}
+
+function clearAnswerUI() {
+  answerOptions.innerHTML = '';
+  answerHint.textContent = '';
+  multiSubmitWrap.innerHTML = '';
+  state.selectedOptions = [];
+}
+
+/* ════════════════════════════════════════════
+   Render structured answer options
+   ════════════════════════════════════════════ */
+function renderAnswerOptions(parsed) {
+  clearAnswerUI();
+  state.currentAnswerType = parsed.answer_type || 'single';
+
+  if (parsed.options && parsed.options.length > 0) {
+    // Show hint for multi-select
+    if (state.currentAnswerType === 'multi') {
+      answerHint.textContent = 'Select one or more options, then submit';
+    } else {
+      answerHint.textContent = 'Tap an option or type your own answer';
+    }
+
+    parsed.options.forEach(opt => {
+      const chip = document.createElement('button');
+      chip.className = 'option-chip';
+      chip.textContent = opt;
+      chip.type = 'button';
+
+      chip.addEventListener('click', () => {
+        if (state.currentAnswerType === 'multi') {
+          chip.classList.toggle('selected');
+          if (chip.classList.contains('selected')) {
+            state.selectedOptions.push(opt);
+          } else {
+            state.selectedOptions = state.selectedOptions.filter(o => o !== opt);
+          }
+        } else {
+          // Single select: submit immediately
+          submitAnswer(opt);
+        }
+      });
+
+      answerOptions.appendChild(chip);
+    });
+
+    // For multi-select, add a submit button
+    if (state.currentAnswerType === 'multi') {
+      const submitBtn = document.createElement('button');
+      submitBtn.className = 'btn btn-primary btn-submit-options';
+      submitBtn.textContent = 'Submit Selection';
+      submitBtn.type = 'button';
+      submitBtn.addEventListener('click', () => {
+        if (state.selectedOptions.length > 0) {
+          submitAnswer(state.selectedOptions.join(', '));
+        }
+      });
+      multiSubmitWrap.appendChild(submitBtn);
+    }
+
+    // Show free text as secondary option
+    chatInput.placeholder = state.currentAnswerType === 'freetext'
+      ? 'Type your answer...'
+      : 'Or type a custom answer...';
+  } else {
+    // Pure freetext
+    chatInput.placeholder = 'Type your answer...';
+    answerHint.textContent = '';
+  }
+}
+
+/* ════════════════════════════════════════════
+   Gemini API
+   ════════════════════════════════════════════ */
+async function callGemini(contents, systemInstruction) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${state.config.apiKey}`;
+
+  const body = {
+    system_instruction: { parts: [{ text: systemInstruction }] },
+    contents: contents,
+    generationConfig: {
+      temperature: 0.8,
+      maxOutputTokens: 2000
+    }
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    const errMsg = errData?.error?.message || `API error (${res.status})`;
+    if (res.status === 401 || res.status === 403) throw new Error('Invalid API key. Please check your key and try again.');
+    if (res.status === 429) throw new Error('Rate limit exceeded. Please wait a moment and try again.');
+    throw new Error(errMsg);
+  }
+
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text) throw new Error('Empty response from AI. Please try again.');
+  return text;
+}
+
+/* ════════════════════════════════════════════
+   System instruction builder
+   ════════════════════════════════════════════ */
+function buildSystemInstruction(forSummary) {
+  const ctx = [
+    state.config.systemPrompt,
+    '',
+    '--- Interview Context ---',
+    `Business: ${state.config.businessName}`,
+    `Goal: ${state.config.interviewGoal}`,
+    `Target Audience: ${state.config.targetAudience}`,
+    `Total Questions: ${state.totalQuestions}`,
+  ];
+
+  if (forSummary) {
+    ctx.push('', '--- Instruction ---');
+    ctx.push('The interview is now complete. Based on the full conversation, generate a structured summary with:');
+    ctx.push('1. **Key Themes** — Major recurring topics or patterns');
+    ctx.push('2. **Notable Quotes** — Direct quotes from the user');
+    ctx.push('3. **Actionable Insights** — Concrete findings the business can act on');
+    ctx.push('4. **Recommendations & Next Steps** — Suggested follow-up actions');
+    ctx.push('Format with markdown headers and bullet points.');
+  } else {
+    ctx.push(`Questions asked so far: ${state.questionCount} of ${state.totalQuestions}`);
+    ctx.push('', '--- Instruction ---');
+    ctx.push(`Ask the next interview question (question ${state.questionCount + 1} of ${state.totalQuestions}).`);
+    ctx.push('');
+    ctx.push('IMPORTANT: You must respond with ONLY valid JSON in this exact format:');
+    ctx.push('{');
+    ctx.push('  "question": "Your question text here",');
+    ctx.push('  "answer_type": "single" or "multi" or "freetext",');
+    ctx.push('  "options": ["Option A", "Option B", "Option C", "Option D"]');
+    ctx.push('}');
+    ctx.push('');
+    ctx.push('Rules for answer_type:');
+    ctx.push('- "single": When the question has clear distinct choices (e.g. frequency, preference, rating). Provide 3-6 options. User picks one.');
+    ctx.push('- "multi": When the user could select multiple items (e.g. "Which features do you use?"). Provide 4-8 options. User picks one or more.');
+    ctx.push('- "freetext": When the question requires an open-ended, detailed, or personal explanation. Provide 0 options OR 2-4 short suggested starting points.');
+    ctx.push('');
+    ctx.push('Choose the answer_type that best fits each question naturally. Most questions should use "single" or "multi" to keep the interview fast. Use "freetext" for deeper probing questions.');
+    ctx.push('Do NOT add any text outside the JSON. No preamble. No explanation. Only the JSON object.');
+  }
+
+  return ctx.join('\n');
+}
+
+/* ════════════════════════════════════════════
+   Parse AI response (structured JSON)
+   ════════════════════════════════════════════ */
+function parseAIResponse(text) {
+  try {
+    // Try to extract JSON from the response
+    let jsonStr = text.trim();
+    // Handle markdown code blocks
+    const codeBlockMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (codeBlockMatch) jsonStr = codeBlockMatch[1].trim();
+
+    const parsed = JSON.parse(jsonStr);
+    if (parsed.question && typeof parsed.question === 'string') {
+      return {
+        question: parsed.question,
+        answer_type: parsed.answer_type || 'single',
+        options: Array.isArray(parsed.options) ? parsed.options : []
+      };
+    }
+  } catch (e) {
+    // Fallback: treat entire response as a freetext question
+  }
+  return {
+    question: text.replace(/```[\s\S]*?```/g, '').replace(/[{}[\]"]/g, '').trim() || text,
+    answer_type: 'freetext',
+    options: []
+  };
+}
+
+/* ════════════════════════════════════════════
+   Ask next question
+   ════════════════════════════════════════════ */
+async function askNextQuestion() {
+  setInputEnabled(false);
+  clearAnswerUI();
+  answerArea.style.display = 'none';
+  showTyping(true);
+
+  try {
+    const systemInstruction = buildSystemInstruction(false);
+    const contents = state.conversationHistory.length > 0
+      ? state.conversationHistory
+      : [{ role: 'user', parts: [{ text: 'Please begin the interview.' }] }];
+
+    const rawText = await callGemini(contents, systemInstruction);
+    const parsed = parseAIResponse(rawText);
+
+    showTyping(false);
+    addMessage('ai', parsed.question);
+    state.questionCount++;
+    updateProgress();
+
+    // Store AI message in history (store just the question text)
+    state.conversationHistory.push({ role: 'model', parts: [{ text: parsed.question }] });
+    if (state.conversationHistory.length === 1) {
+      state.conversationHistory.unshift({ role: 'user', parts: [{ text: 'Please begin the interview.' }] });
+    }
+
+    // Render answer UI
+    answerArea.style.display = '';
+    renderAnswerOptions(parsed);
+    setInputEnabled(true);
+  } catch (err) {
+    showTyping(false);
+    answerArea.style.display = '';
+    showError(err.message, 'Retry', async () => { hideError(); await askNextQuestion(); });
+    setInputEnabled(true);
+  }
+}
+
+/* ════════════════════════════════════════════
+   Submit answer (from chips or text)
+   ════════════════════════════════════════════ */
+async function submitAnswer(text) {
+  if (!text || !text.trim()) return;
+  text = text.trim();
+
+  clearAnswerUI();
+  setInputEnabled(false);
+  chatInput.value = '';
+  addMessage('user', text);
+  state.conversationHistory.push({ role: 'user', parts: [{ text }] });
+
+  if (state.questionCount >= state.totalQuestions) {
+    await generateSummary();
+    return;
+  }
+  await askNextQuestion();
+}
+
+// Free text send
+function sendFreeText() {
+  const text = chatInput.value.trim();
+  if (text) submitAnswer(text);
+}
+
+$('#sendBtn').addEventListener('click', sendFreeText);
+chatInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!chatInput.disabled) sendFreeText();
+  }
+});
+
+/* ════════════════════════════════════════════
+   Generate summary
+   ════════════════════════════════════════════ */
+async function generateSummary() {
+  setInputEnabled(false);
+  showView(generatingView);
+
+  try {
+    const systemInstruction = buildSystemInstruction(true);
+    const summaryText = await callGemini(state.conversationHistory, systemInstruction);
+    state.summaryText = summaryText;
+
+    $('#summaryContent').innerHTML = renderMarkdown(summaryText);
+    $('#summarySubtitle').textContent = `${state.totalQuestions} questions completed for ${state.config.businessName}`;
+    showView(summaryView);
+  } catch (err) {
+    showView(chatView);
+    answerArea.style.display = '';
+    showError(err.message, 'Retry', async () => { hideError(); await generateSummary(); });
+    setInputEnabled(true);
+  }
+}
+
+/* ════════════════════════════════════════════
+   Markdown renderer
+   ════════════════════════════════════════════ */
+function renderMarkdown(text) {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/^### (.+)$/gm, '<h4>$1</h4>')
+    .replace(/^## (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^# (.+)$/gm, '<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^[-*] (.+)$/gm, '<li>$1</li>')
+    .replace(/^&gt; (.+)$/gm, '<blockquote>$1</blockquote>')
+    .replace(/\n{2,}/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+}
+
+/* ════════════════════════════════════════════
+   Summary actions
+   ════════════════════════════════════════════ */
+$('#copyBtn').addEventListener('click', () => {
+  navigator.clipboard.writeText(state.summaryText).then(() => {
+    const btn = $('#copyBtn');
+    const orig = btn.innerHTML;
+    btn.innerHTML = '&#10003; Copied!';
+    setTimeout(() => { btn.innerHTML = orig; }, 2000);
+  }).catch(() => showError('Failed to copy to clipboard.', 'Dismiss'));
+});
+
+$('#restartBtn').addEventListener('click', () => {
+  state.conversationHistory = [];
+  state.questionCount = 0;
+  state.summaryText = '';
+  chatMessages.innerHTML = '';
+  clearAnswerUI();
+  buildProgressBar();
+  updateProgress();
+  showView(chatView);
+  askNextQuestion();
+});
+
+$('#backSetupBtn').addEventListener('click', () => showView(setupView));
+</script>
+</body>
+</html>
